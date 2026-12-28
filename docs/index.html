@@ -1,0 +1,85 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ocupación pádel zona oeste</title>
+<style>
+body{font:15px system-ui,sans-serif;margin:16px;color:#1c2321;background:#fafaf8}
+h1{font-size:20px}h2{font-size:17px;margin-top:28px}.x{overflow-x:auto}
+table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 8px;text-align:center;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}td button{all:unset;cursor:pointer;display:block;width:100%}
+small{color:#666;display:block}.g td{padding:0;width:16px;height:22px}.g td:first-child{padding:2px 6px;width:auto}
+.o{background:#c0503e}.l{background:#8cc7a1}.s{background:#e8e8e4}button{font:inherit;padding:6px 12px}
+.n{font-size:32px;font-weight:700}section{border-top:2px solid #ddd;margin-top:28px}#err{color:#a02818}input[type=search]{font:inherit;padding:6px;width:100%;max-width:320px}
+</style>
+<h1>Ocupación de canchas cubiertas · zona oeste</h1>
+<small id="estado">Cargando…</small><div id="err"></div>
+<p><small>Estimado: ATC publica turnos libres, no reservas. Lo que no figura libre se cuenta como ocupado (también bloqueos, clases o huecos que el club no ofrece).</small></p>
+<details open><summary>Elegir clubes</summary><input type="search" id="q" placeholder="Buscar por nombre o localidad"><div id="clubes"></div></details>
+<div id="secciones"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const dSem = f => (new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7;
+const hhmm = m => String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const pct = v => v.length ? Math.round(v.filter(b => b.oc).length * 100 / v.length) : null;
+const celda = (p, extra = '') => p === null ? '<td class="s">–</td>' : `<td style="background:hsl(${120 - p * 1.2} 60% 82%)">${p}%${extra}</td>`;
+let D, elegidos = null, abierto = null;
+try { elegidos = JSON.parse(localStorage.getItem('clubes')); } catch {}
+
+// Bloques de media hora ya pasados, leídos como mucho 12 h antes.
+const medidos = id => Object.entries(D.dias[id] || {}).flatMap(([f, dia]) => Object.values(dia).flatMap(c =>
+  Object.entries(c).filter(([m, b]) => Date.parse(f + 'T00:00:00-03:00') + m * 60000 <= Date.now() && b[1] <= 720)
+    .map(([m, b]) => ({ f, d: dSem(f), h: Math.floor(m / 60), oc: b[0] }))));
+
+function detalle(id, f) {
+  const c = D.clubes[id], dia = D.dias[id]?.[f];
+  if (!dia) return '';
+  const ms = [...new Set(Object.values(dia).flatMap(x => Object.keys(x).map(Number)))].sort((a, b) => a - b);
+  return `<h3>${DIAS[dSem(f)]} ${f}</h3><small>Verde libre, rojo ocupado. Cada casillero es media hora.</small><div class="x"><table class="g"><tr><th></th>${ms.map(m => m % 60 ? '' : `<th colspan="2">${m / 60}</th>`).join('')}</tr>` +
+    Object.entries(dia).map(([k, v]) => `<tr><td>${esc(c.canchas[k] || k)}</td>` + ms.map(m => `<td title="${hhmm(m)}" class="${v[m] ? (v[m][0] ? 'o' : 'l') : 's'}"></td>`).join('') + '</tr>').join('') + '</table></div>';
+}
+
+function seccion(id) {
+  const c = D.clubes[id], v = medidos(id), horas = [...new Set(v.map(b => b.h))].sort((a, b) => a - b);
+  const semana = DIAS.map((n, i) => { const x = v.filter(b => b.d === i); return `<tr><td>${n}</td>${celda(pct(x))}<td>${new Set(x.map(b => b.f)).size}</td></tr>`; }).join('');
+  const franjas = horas.length ? `<div class="x"><table><tr><th>Día</th>${horas.map(h => `<th>${h} h</th>`).join('')}</tr>` +
+    DIAS.map((n, i) => `<tr><td>${n}</td>${horas.map(h => celda(pct(v.filter(b => b.d === i && b.h === h)))).join('')}</tr>`).join('') + '</table></div>' : '<small>Todavía no hay horarios medidos.</small>';
+  const prox = D.fechas.map(f => {
+    const x = Object.values(D.dias[id]?.[f] || {}).flatMap(y => Object.values(y)).map(b => ({ oc: b[0] }));
+    return `<td><button data-ver="${esc(id)}|${f}">${DIAS[dSem(f)].slice(0, 3)} ${f.slice(8)}<br><b>${x.length ? pct(x) + '%' : '–'}</b></button></td>`;
+  }).join('');
+  return `<section><h2>${esc(c.nombre)}</h2><small>${esc(c.direccion)} · ${esc(c.localidad)} · ${Object.keys(c.canchas).length} canchas cubiertas</small>
+    <p><span class="n">${v.length ? pct(v) + '%' : '–'}</span> ocupación promedio · ${new Set(v.map(b => b.d)).size}/7 días de la semana relevados</p>
+    <table><tr><th>Día</th><th>Ocupación</th><th>Fechas medidas</th></tr>${semana}</table>
+    <h3>Por día y horario</h3>${franjas}
+    <h3>Próximos 7 días (reservado hasta ahora)</h3><div class="x"><table><tr>${prox}</tr></table></div>
+    ${abierto?.[0] === id ? detalle(...abierto) : ''}</section>`;
+}
+
+function pintar() {
+  const todos = Object.entries(D.clubes).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre));
+  const destacado = c => D.destacados.some(t => c.nombre.toLowerCase().includes(t));
+  const sel = elegidos || todos.filter(([, c]) => destacado(c)).map(([id]) => id);
+  const q = $('q').value.toLowerCase();
+  $('estado').textContent = (D.ultima ? 'Última lectura correcta: ' + new Date(D.ultima).toLocaleString('es-AR') : 'Todavía no hubo una lectura correcta de ATC') + ` · ${todos.length} clubes encontrados`;
+  const falta = D.destacados.filter(t => !todos.some(([, c]) => c.nombre.toLowerCase().includes(t)));
+  $('err').textContent = [D.errores.length ? `${D.errores.length} errores de conexión con ATC. Primero: ${D.errores[0]}` : '', falta.length ? `No encontrados en ATC: ${falta.join(', ')}` : ''].filter(Boolean).join(' · ');
+  $('clubes').innerHTML = todos.filter(([, c]) => `${c.nombre} ${c.localidad}`.toLowerCase().includes(q)).map(([id, c]) =>
+    `<label style="display:block"><input type="checkbox" data-id="${esc(id)}" ${sel.includes(id) ? 'checked' : ''}> ${esc(c.nombre)} (${esc(c.localidad)})</label>`).join('');
+  $('secciones').innerHTML = sel.filter(id => D.clubes[id]).map(seccion).join('');
+  $('clubes').onchange = e => {
+    elegidos = e.target.checked ? [...sel, e.target.dataset.id] : sel.filter(x => x !== e.target.dataset.id);
+    try { localStorage.setItem('clubes', JSON.stringify(elegidos)); } catch {}
+    pintar();
+  };
+}
+async function cargar() {
+  try {
+    const r = await fetch('datos.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    D = await r.json(); pintar();
+  } catch (e) { $('err').textContent = 'No se pudieron cargar los datos: ' + e.message; }
+}
+$('q').oninput = () => D && pintar();
+$('secciones').onclick = e => { const b = e.target.closest('[data-ver]'); if (b) { abierto = b.dataset.ver.split('|'); pintar(); } };
+cargar(); setInterval(cargar, 300000);
+</script></html>

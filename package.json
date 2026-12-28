@@ -1,0 +1,3 @@
+{ "name": "padel-ocupacion", "version": "1.0.0", "private": true,
+  "scripts": { "start": "node recolectar.js", "test": "node test.js" },
+  "engines": { "node": ">=18" } }
