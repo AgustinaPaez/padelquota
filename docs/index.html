@@ -20,6 +20,7 @@ small,.s{color:var(--suave);font-size:13px}
 #err:not(:empty){background:#fdeee9;border:1px solid #f2c4b5;color:#8c2f17;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
 summary{cursor:pointer;font-weight:600}
 input[type=search]{font:inherit;width:100%;padding:10px 14px;border:1px solid var(--borde);border-radius:12px;margin:10px 0}
+#dias{gap:4px}#dias button{flex:1;min-width:0;padding:8px 0}
 #clubes{max-height:240px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 10px;margin-top:8px}
 #clubes label{display:flex;gap:8px;padding:5px 0;align-items:flex-start}
 input[type=checkbox]{accent-color:var(--marca);width:17px;height:17px;flex:none}
@@ -46,6 +47,7 @@ input[type=checkbox]{accent-color:var(--marca);width:17px;height:17px;flex:none}
   <button id="actualizar" class="on">↻ Actualizar esta zona</button> <small id="aviso"></small>
   <div id="err"></div>
   <h3>Período</h3><div class="fila" id="periodo"></div>
+  <h3>Días</h3><div class="fila" id="presets"></div><div class="fila" id="dias"></div>
   <h3>Franja horaria</h3><div class="fila" id="franjas"></div>
   <details class="t"><summary>Elegir clubes <small id="cuantos"></small></summary>
     <input type="search" id="q" placeholder="Buscar por nombre o localidad">
@@ -69,7 +71,7 @@ const pct = v => v.length ? Math.round(v.filter(b => b.oc).length * 100 / v.leng
 const txt = p => p === null ? '–' : p + '%';
 // Precio típico (mediana) del turno en una franja; prefiere el de 90 minutos.
 function precio(id, i) {
-  const t = Object.entries(D.precios?.[id] || {}).filter(([f]) => D.fechas.includes(f)).flatMap(([, v]) => v).filter(([m]) => en(m, i));
+  const t = Object.entries(D.precios?.[id] || {}).filter(([f]) => D.fechas.includes(f) && dias.includes(dSem(f))).flatMap(([, v]) => v).filter(([m]) => en(m, i));
   for (const dur of [90, 60, 120]) {
     const v = t.filter(x => x[1] === dur).map(x => x[2]).sort((a, b) => a - b);
     if (v.length) return { dur, valor: v[Math.floor(v.length / 2)] };
@@ -82,7 +84,7 @@ const barra = p => `<div class="barra"><i style="width:${p || 0}%;background:${t
 const leer = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-let zona = 0, franja = 0, pasada = false, D = null, sel = [], abierto = null;
+let dias = [0,1,2,3,4,5,6], zona = 0, franja = 0, pasada = false, D = null, sel = [], abierto = null;
 
 // Bloques de media hora. Próximos: los que no empezaron. Semana pasada: los leídos como mucho 12 h antes.
 function bloques(id) {
@@ -90,11 +92,16 @@ function bloques(id) {
   for (const [f, dia] of Object.entries(D.dias[id] || {})) {
     for (const c of Object.values(dia)) for (const [m, b] of Object.entries(c)) {
       const t = Date.parse(f + 'T00:00:00-03:00') + m * 60000;
+      if (!dias.includes(dSem(f))) continue;
       if (pasada ? t <= ahora && t >= desde && b[1] <= 720 : t > ahora && D.fechas.includes(f)) r.push({ f, d: dSem(f), m: +m, oc: b[0] });
     }
   }
   return r;
 }
+
+const PRESETS = { todos: [0,1,2,3,4,5,6], habiles: [0,1,2,3,4], finde: [5,6] };
+const nombreDias = () => dias.length === 7 ? 'Todos los días' : dias.join() === '0,1,2,3,4' ? 'Lun a Vie' : dias.join() === '5,6' ? 'Fin de semana' : dias.map(i => DIAS[i]).join(', ');
+function elegirDias(lista) { if (!lista.length) return; dias = [...lista].sort(); guardar('dias', dias); abierto = null; pintar(); }
 
 function detalle(id, f) {
   const c = D.clubes[id], dia = D.dias[id]?.[f];
@@ -109,23 +116,23 @@ function tarjeta({ id, c, todos, v, p }) {
     const q = pct(todos.filter(b => en(b.m, i + 1)));
     return `<button data-franja="${i + 1}" class="${franja === i + 1 ? 'on' : ''}"><small>${n}</small><b>${txt(q)}</b>${barra(q)}<small>${plata(precio(id, i + 1))}${precio(id, i + 1) ? ' · ' + precio(id, i + 1).dur + "'" : ''}</small></button>`;
   }).join('');
-  const semana = DIAS.map((n, i) => {
+  const semana = dias.map(i => { const n = DIAS[i];
     const q = pct(v.filter(b => b.d === i));
     return `<div><small><b>${txt(q)}</b></small><div class="col"><i style="height:${q || 0}%;background:${tono(q)}"></i></div><small>${n}</small></div>`;
   }).join('');
   const horas = [...new Set(v.map(b => Math.floor(b.m / 60)))].sort((a, b) => a - b);
-  const mapa = `<div class="x"><table><tr><th></th>${horas.map(h => `<th>${h % 24} h</th>`).join('')}</tr>` + DIAS.map((n, i) => `<tr><td>${n}</td>` + horas.map(h => {
+  const mapa = `<div class="x"><table><tr><th></th>${horas.map(h => `<th>${h % 24} h</th>`).join('')}</tr>` + dias.map(i => `<tr><td>${DIAS[i]}</td>` + horas.map(h => {
     const q = pct(v.filter(b => b.d === i && Math.floor(b.m / 60) === h));
     return `<td style="background:${q === null ? '#eef3f0' : tono(q, 80)}">${txt(q)}</td>`;
   }).join('') + '</tr>').join('') + '</table></div>';
-  const dias = [...new Set(v.map(b => b.f))].sort().map(f =>
+  const fechasVer = [...new Set(v.map(b => b.f))].sort().map(f =>
     `<button data-ver="${esc(id)}|${f}" class="${abierto?.join('|') === id + '|' + f ? 'on' : ''}">${DIAS[dSem(f)]} ${f.slice(8)}<b>${txt(pct(v.filter(b => b.f === f)))}</b></button>`).join('');
   return `<article class="t"><div class="cab"><div><h2>${esc(c.nombre)}</h2><small>${esc(c.direccion)} · ${esc(c.localidad)}<br>${Object.keys(c.canchas).length} canchas cubiertas</small></div>
     <div><div class="n" style="color:${p === null ? 'inherit' : tono(p, 36)}">${txt(p)}</div><small>${new Set(v.map(b => b.f)).size} días</small></div></div>
     <div class="franjas">${franjas}</div>
-    <h3>${pasada ? 'Última semana' : 'Próximos días'} · ${FRANJAS[franja][0]}</h3><div class="semana">${semana}</div>
+    <h3>${pasada ? 'Última semana' : 'Próximos días'} · ${nombreDias()} · ${FRANJAS[franja][0]}</h3><div class="semana" style="grid-template-columns:repeat(${dias.length},minmax(0,1fr))">${semana}</div>
     ${horas.length ? `<details data-mapa="${esc(id)}"><summary style="margin-top:14px">Ver hora por hora</summary>${mapa}</details>` : ''}
-    <h3>Cancha por cancha</h3><div class="fila dias">${dias || '<small>Sin lecturas todavía.</small>'}</div>
+    <h3>Cancha por cancha</h3><div class="fila dias">${fechasVer || '<small>Sin lecturas todavía.</small>'}</div>
     ${abierto?.[0] === id ? detalle(...abierto) : ''}</article>`;
 }
 
@@ -135,6 +142,8 @@ const filtrados = () => { const q = $('q').value.toLowerCase(); return Object.en
 function pintar() {
   $('zonas').innerHTML = botones(ZONAS.map(([n], i) => [n, i]), zona, 'zona');
   $('periodo').innerHTML = botones([['Próximos 7 días', 0], ['Última semana', 1]], +pasada, 'periodo');
+  $('presets').innerHTML = [['Todos', 'todos'], ['Lun a Vie', 'habiles'], ['Fin de semana', 'finde']].map(([n, k]) => `<button data-preset="${k}" class="${PRESETS[k].join() === dias.join() ? 'on' : ''}">${n}</button>`).join('');
+  $('dias').innerHTML = DIAS.map((n, i) => `<button data-dia="${i}" aria-pressed="${dias.includes(i)}" class="${dias.includes(i) ? 'on' : ''}">${n}</button>`).join('');
   $('franjas').innerHTML = botones(FRANJAS.map(([n], i) => [n, i]), franja, 'franja');
   if (!D) return;
   const n = Object.keys(D.clubes).length;
@@ -147,7 +156,7 @@ function pintar() {
     const todos = bloques(id), v = todos.filter(b => en(b.m, franja));
     return { id, c: D.clubes[id], todos, v, p: pct(v) };
   }).sort((a, b) => (b.p ?? -1) - (a.p ?? -1));
-  $('ranking').innerHTML = datos.length ? `<div class="t"><h2>Comparación · ${FRANJAS[franja][0]}</h2>` +
+  $('ranking').innerHTML = datos.length ? `<div class="t"><h2>Comparación · ${nombreDias()} · ${FRANJAS[franja][0]}</h2>` +
     `<p class="s">${pasada ? 'Cómo quedó cada turno en su última lectura. El historial se junta desde que se activa.' : 'Reservado hasta ahora. Los días más lejanos suelen sumar reservas después.'} Precio: el típico de los turnos libres publicados.</p>` +
     datos.map(d => `<div class="rank"><span>${esc(d.c.nombre)}<br><small>${plata(precio(d.id, franja))}${precio(d.id, franja) ? ' por ' + precio(d.id, franja).dur + ' min' : ''}</small></span>${barra(d.p)}<b>${txt(d.p)}</b></div>`).join('') + '</div>'
     : '<div class="t">Todavía no hay clubes marcados. Abran "Elegir clubes" para comparar.</div>';
@@ -210,6 +219,8 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.zona) { zona = +d.zona; D = null; abierto = null; $('q').value = ''; ['estado', 'err', 'clubes', 'ranking', 'secciones', 'cuantos'].forEach(i => $(i).textContent = ''); pintar(); cargar(); }
   else if (d.periodo) { pasada = d.periodo === '1'; abierto = null; pintar(); }
+  else if (d.preset) elegirDias(PRESETS[d.preset]);
+  else if (d.dia) elegirDias(dias.includes(+d.dia) ? dias.filter(x => x !== +d.dia) : [...dias, +d.dia]);
   else if (d.franja) { franja = +d.franja; pintar(); }
   else if (d.ver) { abierto = d.ver.split('|'); pintar(); }
   else if (b.id === 'todos' && D) elegir([...new Set([...sel, ...filtrados().map(([id]) => id)])]);
@@ -217,6 +228,7 @@ document.addEventListener('click', e => {
 });
 $('clubes').onchange = e => elegir(e.target.checked ? [...sel, e.target.dataset.id] : sel.filter(x => x !== e.target.dataset.id));
 $('q').oninput = () => D && pintar();
+dias = leer('dias') || dias;
 pintar(); cargar(); setInterval(cargar, 300000);
 </script>
 </body>
