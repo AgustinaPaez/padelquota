@@ -4,12 +4,12 @@ const aMin = h => { const [a, b] = h.split(':').map(Number); return a * 60 + b; 
 const inicioDia = f => Date.parse(`${f}T00:00:00-03:00`);
 const esPadelCubierta = c => c.is_roofed === true && (c.sport_ids || []).includes('7');
 
-// Horario del club en minutos, recortado a las 24:00.
+// Horario del club en minutos hasta el cierre real (puede pasar las 24:00).
 function horario(h) {
   if (!h || !h.open) return null;
   const abre = aMin(h.open_time); let cierra = aMin(h.close_time);
   if (cierra <= abre) cierra += 1440;
-  return [abre, Math.min(cierra, 1440)];
+  return [abre, cierra];
 }
 
 // Guarda en dia[cancha][minuto] = [ocupado 0/1, minutos de anticipación de la lectura].

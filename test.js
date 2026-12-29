@@ -5,7 +5,7 @@ const respuesta = { business_hours_for_given_date: { open: true, open_time: '18:
   available_courts: [{ id: '1', available_slots: [{ start: `${fecha}T19:00-03:00`, duration: 90 }] }] };
 const ahora = Date.parse('2026-12-28T12:00-03:00');
 const dia = registrar({ respuesta, fecha, canchas, ahora });
-assert.equal(Object.keys(dia[1]).length, 12);          // 18 a 24 h
+assert.equal(Object.keys(dia[1]).length, 14);          // 18 h hasta el cierre (01 h)
 assert.equal(dia[1][1140][0], 0);                      // 19:00 libre
 assert.equal(dia[1][1230][0], 1);                      // 20:30 ocupado
 assert.equal(dia[2][1140][0], 1);                      // cancha ausente = llena

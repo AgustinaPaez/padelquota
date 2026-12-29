@@ -28,18 +28,18 @@ jobs:
         run: |
           if git ls-remote --exit-code origin datos; then
             git fetch --depth 1 origin datos
-            git show FETCH_HEAD:datos.json > docs/datos.json
+            git archive FETCH_HEAD | tar -x -C docs
           fi
       - id: leer
         continue-on-error: true
         run: node recolectar.js
       - name: Guardar historial (rama aparte, un solo commit)
         run: |
-          mkdir /tmp/h && cp docs/datos.json /tmp/h/ && cd /tmp/h
+          mkdir /tmp/h && cp docs/datos*.json /tmp/h/ && cd /tmp/h
           git init -q -b datos
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add datos.json && git commit -qm datos
+          git add datos*.json && git commit -qm datos
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" datos
       - uses: actions/upload-pages-artifact@v3
         with:

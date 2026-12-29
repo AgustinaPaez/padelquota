@@ -1,85 +1,182 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ocupación pádel zona oeste</title>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar de pádel</title>
 <style>
-body{font:15px system-ui,sans-serif;margin:16px;color:#1c2321;background:#fafaf8}
-h1{font-size:20px}h2{font-size:17px;margin-top:28px}.x{overflow-x:auto}
-table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 8px;text-align:center;white-space:nowrap}
-td:first-child,th:first-child{text-align:left}td button{all:unset;cursor:pointer;display:block;width:100%}
-small{color:#666;display:block}.g td{padding:0;width:16px;height:22px}.g td:first-child{padding:2px 6px;width:auto}
-.o{background:#c0503e}.l{background:#8cc7a1}.s{background:#e8e8e4}button{font:inherit;padding:6px 12px}
-.n{font-size:32px;font-weight:700}section{border-top:2px solid #ddd;margin-top:28px}#err{color:#a02818}input[type=search]{font:inherit;padding:6px;width:100%;max-width:320px}
+:root{--fondo:#f3f6f4;--tarjeta:#fff;--texto:#14231e;--suave:#64756e;--borde:#e0e8e4;--marca:#0f6b52;--lima:#d8f34e}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto)}
+header{background:linear-gradient(135deg,#0b4a3a,#13805f);color:#fff;padding:22px 16px 18px}
+.c{max-width:960px;margin:0 auto}
+h1{margin:0;font-size:24px}h1 span{color:var(--lima)}header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{padding:14px 16px 40px}
+.fila{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--borde);background:var(--tarjeta);border-radius:99px;padding:8px 14px;white-space:nowrap}
+button.on{background:var(--marca);border-color:var(--marca);color:#fff;font-weight:600}
+h2{font-size:17px;margin:0}h3{font-size:13px;color:var(--suave);margin:18px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.t{background:var(--tarjeta);border:1px solid var(--borde);border-radius:16px;padding:16px;margin-top:12px;box-shadow:0 1px 3px #0b4a3a12}
+small,.s{color:var(--suave);font-size:13px}
+#err:not(:empty){background:#fdeee9;border:1px solid #f2c4b5;color:#8c2f17;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
+summary{cursor:pointer;font-weight:600}
+input[type=search]{font:inherit;width:100%;padding:10px 14px;border:1px solid var(--borde);border-radius:12px;margin:10px 0}
+#clubes{max-height:240px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 10px;margin-top:8px}
+#clubes label{display:flex;gap:8px;padding:5px 0;align-items:flex-start}
+input[type=checkbox]{accent-color:var(--marca);width:17px;height:17px;flex:none}
+.barra{height:9px;background:#e9efec;border-radius:9px;overflow:hidden}.barra i{display:block;height:100%;border-radius:9px}
+.rank{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 44px;gap:10px;align-items:center;margin-top:10px}
+.cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.n{font-size:34px;font-weight:800;line-height:1;text-align:right}
+.franjas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.franjas button{border-radius:12px;padding:8px 4px;text-align:center;white-space:normal}
+.franjas b{display:block;font-size:19px}.franjas small{display:block;font-size:11px}
+.franjas button.on small{color:#fff}
+.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:110px;background:#eef3f0;border-radius:8px;overflow:hidden}
+.col i{display:block}.semana small{font-size:12px}
+.x{overflow-x:auto}table{border-collapse:separate;border-spacing:2px;font-size:12px}td,th{text-align:center;padding:5px 6px;border-radius:5px;white-space:nowrap}td:first-child{text-align:left}
+.g th{padding:2px 0}.g th:not(:first-child),.g td:not(:first-child){width:18px;min-width:18px;max-width:18px;overflow:visible}.g td:not(:first-child){padding:0;height:22px}.o{background:#e06a50}.l{background:#86cfa4}.v{background:#e9efec}
+.dias button{border-radius:12px;text-align:center;padding:6px 12px}.dias b{display:block}
 </style>
-<h1>Ocupación de canchas cubiertas · zona oeste</h1>
-<small id="estado">Cargando…</small><div id="err"></div>
-<p><small>Estimado: ATC publica turnos libres, no reservas. Lo que no figura libre se cuenta como ocupado (también bloqueos, clases o huecos que el club no ofrece).</small></p>
-<details open><summary>Elegir clubes</summary><input type="search" id="q" placeholder="Buscar por nombre o localidad"><div id="clubes"></div></details>
-<div id="secciones"></div>
+</head>
+<body>
+<header><div class="c"><h1>Radar de <span>pádel</span></h1><p>Ocupación estimada de canchas cubiertas</p><p id="estado">Cargando…</p></div></header>
+<main class="c">
+  <div class="fila" id="zonas"></div>
+  <div id="err"></div>
+  <h3>Franja horaria</h3><div class="fila" id="franjas"></div>
+  <h3>Qué datos ver</h3><div class="fila" id="fuentes"></div>
+  <details class="t"><summary>Elegir clubes <small id="cuantos"></small></summary>
+    <input type="search" id="q" placeholder="Buscar por nombre o localidad">
+    <div class="fila"><button id="todos">Marcar los que se ven</button><button id="ninguno">Desmarcar todos</button></div>
+    <div id="clubes"></div></details>
+  <div id="ranking"></div>
+  <div id="secciones"></div>
+  <p class="s">ATC publica turnos libres, no reservas: lo que no figura libre se cuenta como ocupado (también clases, bloqueos o huecos que el club no ofrece).</p>
+</main>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const DIAS = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const ZONAS = [['Zona Oeste ★','datos.json'],['CABA','datos-caba.json'],['GBA Norte','datos-norte.json'],['GBA Sur','datos-sur.json']];
+// [nombre, desde, hasta] en minutos; la última llega hasta el cierre de cada club.
+const FRANJAS = [['Todo el día',0,1e4],['7 a 10',420,600],['10 a 15',600,900],['15 a 18',900,1080],['18 a cierre',1080,1e4]];
+const DIAS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const dSem = f => (new Date(f + 'T12:00:00Z').getUTCDay() + 6) % 7;
-const hhmm = m => String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const en = (m, i) => m >= FRANJAS[i][1] && m < FRANJAS[i][2];
 const pct = v => v.length ? Math.round(v.filter(b => b.oc).length * 100 / v.length) : null;
-const celda = (p, extra = '') => p === null ? '<td class="s">–</td>' : `<td style="background:hsl(${120 - p * 1.2} 60% 82%)">${p}%${extra}</td>`;
-let D, elegidos = null, abierto = null;
-try { elegidos = JSON.parse(localStorage.getItem('clubes')); } catch {}
+const txt = p => p === null ? '–' : p + '%';
+const tono = (p, l = 45) => `hsl(${p === null ? 150 : 140 - p * 1.3} 62% ${l}%)`;
+const barra = p => `<div class="barra"><i style="width:${p || 0}%;background:${tono(p)}"></i></div>`;
+const leer = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-// Bloques de media hora ya pasados, leídos como mucho 12 h antes.
-const medidos = id => Object.entries(D.dias[id] || {}).flatMap(([f, dia]) => Object.values(dia).flatMap(c =>
-  Object.entries(c).filter(([m, b]) => Date.parse(f + 'T00:00:00-03:00') + m * 60000 <= Date.now() && b[1] <= 720)
-    .map(([m, b]) => ({ f, d: dSem(f), h: Math.floor(m / 60), oc: b[0] }))));
+let zona = 0, franja = 0, fuente = null, D = null, sel = [], abierto = null;
+
+// Bloques de media hora. "historial": ya pasados y leídos como mucho 12 h antes. "proximos": lo reservado hasta ahora.
+function bloques(id, modo) {
+  const ahora = Date.now(), fechas = new Set(D.fechas), r = [];
+  for (const [f, dia] of Object.entries(D.dias[id] || {})) {
+    if (modo === 'proximos' && !fechas.has(f)) continue;
+    for (const c of Object.values(dia)) for (const [m, b] of Object.entries(c)) {
+      const pasado = Date.parse(f + 'T00:00:00-03:00') + m * 60000 <= ahora;
+      if (modo === 'historial' && !(pasado && b[1] <= 720)) continue;
+      r.push({ f, d: dSem(f), m: +m, oc: b[0] });
+    }
+  }
+  return r;
+}
 
 function detalle(id, f) {
   const c = D.clubes[id], dia = D.dias[id]?.[f];
-  if (!dia) return '';
-  const ms = [...new Set(Object.values(dia).flatMap(x => Object.keys(x).map(Number)))].sort((a, b) => a - b);
-  return `<h3>${DIAS[dSem(f)]} ${f}</h3><small>Verde libre, rojo ocupado. Cada casillero es media hora.</small><div class="x"><table class="g"><tr><th></th>${ms.map(m => m % 60 ? '' : `<th colspan="2">${m / 60}</th>`).join('')}</tr>` +
-    Object.entries(dia).map(([k, v]) => `<tr><td>${esc(c.canchas[k] || k)}</td>` + ms.map(m => `<td title="${hhmm(m)}" class="${v[m] ? (v[m][0] ? 'o' : 'l') : 's'}"></td>`).join('') + '</tr>').join('') + '</table></div>';
+  const ms = [...new Set(Object.values(dia || {}).flatMap(x => Object.keys(x).map(Number)))].filter(m => en(m, franja)).sort((a, b) => a - b);
+  if (!ms.length) return '<p class="s">No hay datos en esa franja para ese día.</p>';
+  return `<p class="s">${DIAS[dSem(f)]} ${f.slice(8)}/${f.slice(5, 7)} · verde libre, rojo ocupado, cada casillero es media hora</p><div class="x"><table class="g"><tr><th></th>${ms.map(m => `<th>${m % 60 ? '' : (m / 60) % 24}</th>`).join('')}</tr>` +
+    Object.entries(dia).map(([k, v]) => `<tr><td>${esc(c.canchas[k] || k)}</td>` + ms.map(m => `<td title="${hhmm(m)}" class="${v[m] ? (v[m][0] ? 'o' : 'l') : 'v'}"></td>`).join('') + '</tr>').join('') + '</table></div>';
 }
 
-function seccion(id) {
-  const c = D.clubes[id], v = medidos(id), horas = [...new Set(v.map(b => b.h))].sort((a, b) => a - b);
-  const semana = DIAS.map((n, i) => { const x = v.filter(b => b.d === i); return `<tr><td>${n}</td>${celda(pct(x))}<td>${new Set(x.map(b => b.f)).size}</td></tr>`; }).join('');
-  const franjas = horas.length ? `<div class="x"><table><tr><th>Día</th>${horas.map(h => `<th>${h} h</th>`).join('')}</tr>` +
-    DIAS.map((n, i) => `<tr><td>${n}</td>${horas.map(h => celda(pct(v.filter(b => b.d === i && b.h === h)))).join('')}</tr>`).join('') + '</table></div>' : '<small>Todavía no hay horarios medidos.</small>';
-  const prox = D.fechas.map(f => {
-    const x = Object.values(D.dias[id]?.[f] || {}).flatMap(y => Object.values(y)).map(b => ({ oc: b[0] }));
-    return `<td><button data-ver="${esc(id)}|${f}">${DIAS[dSem(f)].slice(0, 3)} ${f.slice(8)}<br><b>${x.length ? pct(x) + '%' : '–'}</b></button></td>`;
+function tarjeta({ id, c, todos, v, p }) {
+  const franjas = FRANJAS.slice(1).map(([n], i) => {
+    const q = pct(todos.filter(b => en(b.m, i + 1)));
+    return `<button data-franja="${i + 1}" class="${franja === i + 1 ? 'on' : ''}"><small>${n}</small><b>${txt(q)}</b>${barra(q)}</button>`;
   }).join('');
-  return `<section><h2>${esc(c.nombre)}</h2><small>${esc(c.direccion)} · ${esc(c.localidad)} · ${Object.keys(c.canchas).length} canchas cubiertas</small>
-    <p><span class="n">${v.length ? pct(v) + '%' : '–'}</span> ocupación promedio · ${new Set(v.map(b => b.d)).size}/7 días de la semana relevados</p>
-    <table><tr><th>Día</th><th>Ocupación</th><th>Fechas medidas</th></tr>${semana}</table>
-    <h3>Por día y horario</h3>${franjas}
-    <h3>Próximos 7 días (reservado hasta ahora)</h3><div class="x"><table><tr>${prox}</tr></table></div>
-    ${abierto?.[0] === id ? detalle(...abierto) : ''}</section>`;
+  const semana = DIAS.map((n, i) => {
+    const x = v.filter(b => b.d === i), q = pct(x), fechas = new Set(x.map(b => b.f)).size;
+    return `<div title="${fechas} fecha(s) medidas"><small><b>${txt(q)}</b></small><div class="col"><i style="height:${q || 0}%;background:${tono(q)}"></i></div><small>${n}</small></div>`;
+  }).join('');
+  const horas = [...new Set(v.map(b => Math.floor(b.m / 60)))].sort((a, b) => a - b);
+  const mapa = `<div class="x"><table><tr><th></th>${horas.map(h => `<th>${h % 24} h</th>`).join('')}</tr>` + DIAS.map((n, i) => `<tr><td>${n}</td>` + horas.map(h => {
+    const q = pct(v.filter(b => b.d === i && Math.floor(b.m / 60) === h));
+    return `<td style="background:${q === null ? '#eef3f0' : tono(q, 80)}">${txt(q)}</td>`;
+  }).join('') + '</tr>').join('') + '</table></div>';
+  const prox = bloques(id, 'proximos').filter(b => en(b.m, franja));
+  const dias = D.fechas.filter(f => D.dias[id]?.[f]).map(f =>
+    `<button data-ver="${esc(id)}|${f}" class="${abierto?.join('|') === id + '|' + f ? 'on' : ''}">${DIAS[dSem(f)]} ${f.slice(8)}<b>${txt(pct(prox.filter(b => b.f === f)))}</b></button>`).join('');
+  return `<article class="t"><div class="cab"><div><h2>${esc(c.nombre)}</h2><small>${esc(c.direccion)} · ${esc(c.localidad)}<br>${Object.keys(c.canchas).length} canchas cubiertas</small></div>
+    <div><div class="n" style="color:${p === null ? 'inherit' : tono(p, 36)}">${txt(p)}</div><small>${new Set(v.map(b => b.d)).size}/7 días</small></div></div>
+    <div class="franjas">${franjas}</div>
+    <h3>Por día de la semana · ${FRANJAS[franja][0]}</h3><div class="semana">${semana}</div>
+    ${horas.length ? `<details data-mapa="${esc(id)}"><summary style="margin-top:14px">Ver hora por hora</summary>${mapa}</details>` : ''}
+    <h3>Cancha por cancha</h3><div class="fila dias">${dias || '<small>Sin lecturas todavía.</small>'}</div>
+    ${abierto?.[0] === id ? detalle(...abierto) : ''}</article>`;
 }
+
+const botones = (lista, activo, attr) => lista.map(([n, v]) => `<button data-${attr}="${v}" class="${v === activo ? 'on' : ''}">${n}</button>`).join('');
+const filtrados = () => { const q = $('q').value.toLowerCase(); return Object.entries(D.clubes).filter(([, c]) => `${c.nombre} ${c.localidad}`.toLowerCase().includes(q)).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre)); };
 
 function pintar() {
-  const todos = Object.entries(D.clubes).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre));
-  const destacado = c => D.destacados.some(t => c.nombre.toLowerCase().includes(t));
-  const sel = elegidos || todos.filter(([, c]) => destacado(c)).map(([id]) => id);
-  const q = $('q').value.toLowerCase();
-  $('estado').textContent = (D.ultima ? 'Última lectura correcta: ' + new Date(D.ultima).toLocaleString('es-AR') : 'Todavía no hubo una lectura correcta de ATC') + ` · ${todos.length} clubes encontrados`;
-  const falta = D.destacados.filter(t => !todos.some(([, c]) => c.nombre.toLowerCase().includes(t)));
-  $('err').textContent = [D.errores.length ? `${D.errores.length} errores de conexión con ATC. Primero: ${D.errores[0]}` : '', falta.length ? `No encontrados en ATC: ${falta.join(', ')}` : ''].filter(Boolean).join(' · ');
-  $('clubes').innerHTML = todos.filter(([, c]) => `${c.nombre} ${c.localidad}`.toLowerCase().includes(q)).map(([id, c]) =>
-    `<label style="display:block"><input type="checkbox" data-id="${esc(id)}" ${sel.includes(id) ? 'checked' : ''}> ${esc(c.nombre)} (${esc(c.localidad)})</label>`).join('');
-  $('secciones').innerHTML = sel.filter(id => D.clubes[id]).map(seccion).join('');
-  $('clubes').onchange = e => {
-    elegidos = e.target.checked ? [...sel, e.target.dataset.id] : sel.filter(x => x !== e.target.dataset.id);
-    try { localStorage.setItem('clubes', JSON.stringify(elegidos)); } catch {}
-    pintar();
-  };
+  $('zonas').innerHTML = botones(ZONAS.map(([n], i) => [n, i]), zona, 'zona');
+  $('franjas').innerHTML = botones(FRANJAS.map(([n], i) => [n, i]), franja, 'franja');
+  if (!D) return;
+  const hayHistorial = Object.keys(D.clubes).some(id => bloques(id, 'historial').length);
+  const modo = fuente || (hayHistorial ? 'historial' : 'proximos');
+  $('fuentes').innerHTML = botones([['Historial medido', 'historial'], [zona ? 'Reservado hoy' : 'Reservado próximos 7 días', 'proximos']], modo, 'fuente');
+  const n = Object.keys(D.clubes).length;
+  $('estado').textContent = (D.ultima ? 'Actualizado: ' + new Date(D.ultima).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : 'Todavía no hubo una lectura correcta de ATC') + ` · ${n} clubes`;
+  const falta = D.destacados.filter(t => !Object.values(D.clubes).some(c => c.nombre.toLowerCase().includes(t)));
+  $('err').textContent = [D.errores.length ? `${D.errores.length} errores al consultar ATC. Primero: ${D.errores[0]}` : '', falta.length ? `No encontrados en ATC: ${falta.join(', ')}` : ''].filter(Boolean).join(' · ');
+  $('cuantos').textContent = `(${sel.length} de ${n})`;
+  $('clubes').innerHTML = filtrados().map(([id, c]) => `<label><input type="checkbox" data-id="${esc(id)}" ${sel.includes(id) ? 'checked' : ''}><span>${esc(c.nombre)}<br><small>${esc(c.localidad)}</small></span></label>`).join('');
+  const datos = sel.filter(id => D.clubes[id]).map(id => {
+    const todos = bloques(id, modo), v = todos.filter(b => en(b.m, franja));
+    return { id, c: D.clubes[id], todos, v, p: pct(v) };
+  }).sort((a, b) => (b.p ?? -1) - (a.p ?? -1));
+  $('ranking').innerHTML = datos.length ? `<div class="t"><h2>Comparación · ${FRANJAS[franja][0]}</h2>` +
+    (modo === 'historial' && !hayHistorial ? '<p class="s">El historial se va armando: vuelvan mañana. Mientras tanto miren lo reservado.</p>' : '') +
+    datos.map(d => `<div class="rank"><span>${esc(d.c.nombre)}</span>${barra(d.p)}<b>${txt(d.p)}</b></div>`).join('') + '</div>'
+    : '<div class="t">Todavía no hay clubes marcados. Abran "Elegir clubes" para comparar.</div>';
+  const abiertos = [...document.querySelectorAll('[data-mapa][open]')].map(x => x.dataset.mapa);
+  $('secciones').innerHTML = datos.map(tarjeta).join('');
+  document.querySelectorAll('[data-mapa]').forEach(x => x.open = abiertos.includes(x.dataset.mapa));
 }
+
 async function cargar() {
+  const z = zona;
   try {
-    const r = await fetch('datos.json', { cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status);
-    D = await r.json(); pintar();
-  } catch (e) { $('err').textContent = 'No se pudieron cargar los datos: ' + e.message; }
+    const r = await fetch(ZONAS[z][1], { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status === 404 ? 'esta zona todavía no tiene lecturas' : r.status);
+    const datos = await r.json();
+    if (z !== zona) return;
+    D = datos;
+    sel = leer('clubes' + z) || Object.keys(D.clubes).filter(id => D.destacados.some(t => D.clubes[id].nombre.toLowerCase().includes(t)));
+    pintar();
+  } catch (e) { if (z === zona) $('err').textContent = 'No se pudieron cargar los datos: ' + e.message; }
 }
+function elegir(lista) { sel = lista; guardar('clubes' + zona, sel); pintar(); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.zona) { zona = +d.zona; D = null; abierto = null; $('q').value = ''; ['estado', 'err', 'clubes', 'ranking', 'secciones', 'cuantos'].forEach(i => $(i).textContent = ''); pintar(); cargar(); }
+  else if (d.franja) { franja = +d.franja; pintar(); }
+  else if (d.fuente) { fuente = d.fuente; pintar(); }
+  else if (d.ver) { abierto = d.ver.split('|'); pintar(); }
+  else if (b.id === 'todos' && D) elegir([...new Set([...sel, ...filtrados().map(([id]) => id)])]);
+  else if (b.id === 'ninguno' && D) elegir([]);
+});
+$('clubes').onchange = e => elegir(e.target.checked ? [...sel, e.target.dataset.id] : sel.filter(x => x !== e.target.dataset.id));
 $('q').oninput = () => D && pintar();
-$('secciones').onclick = e => { const b = e.target.closest('[data-ver]'); if (b) { abierto = b.dataset.ver.split('|'); pintar(); } };
-cargar(); setInterval(cargar, 300000);
-</script></html>
+pintar(); cargar(); setInterval(cargar, 300000);
+</script>
+</body>
+</html>

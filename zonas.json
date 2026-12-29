@@ -1,0 +1,6 @@
+[
+  { "nombre": "Zona Oeste", "archivo": "datos.json", "principal": true, "lat": [-34.80, -34.45], "lng": [-59.05, -58.531] },
+  { "nombre": "CABA", "archivo": "datos-caba.json", "lat": [-34.705, -34.535], "lng": [-58.531, -58.335] },
+  { "nombre": "GBA Norte", "archivo": "datos-norte.json", "lat": [-34.535, -34.05], "lng": [-58.90, -58.35] },
+  { "nombre": "GBA Sur", "archivo": "datos-sur.json", "lat": [-35.05, -34.66], "lng": [-58.531, -57.85] }
+]
