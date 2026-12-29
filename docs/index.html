@@ -43,9 +43,10 @@ input[type=checkbox]{accent-color:var(--marca);width:17px;height:17px;flex:none}
 <header><div class="c"><h1>Radar de <span>pádel</span></h1><p>Ocupación estimada de canchas cubiertas</p><p id="estado">Cargando…</p></div></header>
 <main class="c">
   <div class="fila" id="zonas"></div>
+  <button id="actualizar" class="on">↻ Actualizar esta zona</button> <small id="aviso"></small>
   <div id="err"></div>
+  <h3>Período</h3><div class="fila" id="periodo"></div>
   <h3>Franja horaria</h3><div class="fila" id="franjas"></div>
-  <h3>Qué datos ver</h3><div class="fila" id="fuentes"></div>
   <details class="t"><summary>Elegir clubes <small id="cuantos"></small></summary>
     <input type="search" id="q" placeholder="Buscar por nombre o localidad">
     <div class="fila"><button id="todos">Marcar los que se ven</button><button id="ninguno">Desmarcar todos</button></div>
@@ -66,22 +67,30 @@ const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + Strin
 const en = (m, i) => m >= FRANJAS[i][1] && m < FRANJAS[i][2];
 const pct = v => v.length ? Math.round(v.filter(b => b.oc).length * 100 / v.length) : null;
 const txt = p => p === null ? '–' : p + '%';
+// Precio típico (mediana) del turno en una franja; prefiere el de 90 minutos.
+function precio(id, i) {
+  const t = Object.entries(D.precios?.[id] || {}).filter(([f]) => D.fechas.includes(f)).flatMap(([, v]) => v).filter(([m]) => en(m, i));
+  for (const dur of [90, 60, 120]) {
+    const v = t.filter(x => x[1] === dur).map(x => x[2]).sort((a, b) => a - b);
+    if (v.length) return { dur, valor: v[Math.floor(v.length / 2)] };
+  }
+  return null;
+}
+const plata = p => p ? '$' + p.valor.toLocaleString('es-AR') : 's/d';
 const tono = (p, l = 45) => `hsl(${p === null ? 150 : 140 - p * 1.3} 62% ${l}%)`;
 const barra = p => `<div class="barra"><i style="width:${p || 0}%;background:${tono(p)}"></i></div>`;
 const leer = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-let zona = 0, franja = 0, fuente = null, D = null, sel = [], abierto = null;
+let zona = 0, franja = 0, pasada = false, D = null, sel = [], abierto = null;
 
-// Bloques de media hora. "historial": ya pasados y leídos como mucho 12 h antes. "proximos": lo reservado hasta ahora.
-function bloques(id, modo) {
-  const ahora = Date.now(), fechas = new Set(D.fechas), r = [];
+// Bloques de media hora. Próximos: los que no empezaron. Semana pasada: los leídos como mucho 12 h antes.
+function bloques(id) {
+  const ahora = Date.now(), desde = new Date(ahora - 7 * 864e5).getTime(), r = [];
   for (const [f, dia] of Object.entries(D.dias[id] || {})) {
-    if (modo === 'proximos' && !fechas.has(f)) continue;
     for (const c of Object.values(dia)) for (const [m, b] of Object.entries(c)) {
-      const pasado = Date.parse(f + 'T00:00:00-03:00') + m * 60000 <= ahora;
-      if (modo === 'historial' && !(pasado && b[1] <= 720)) continue;
-      r.push({ f, d: dSem(f), m: +m, oc: b[0] });
+      const t = Date.parse(f + 'T00:00:00-03:00') + m * 60000;
+      if (pasada ? t <= ahora && t >= desde && b[1] <= 720 : t > ahora && D.fechas.includes(f)) r.push({ f, d: dSem(f), m: +m, oc: b[0] });
     }
   }
   return r;
@@ -89,7 +98,7 @@ function bloques(id, modo) {
 
 function detalle(id, f) {
   const c = D.clubes[id], dia = D.dias[id]?.[f];
-  const ms = [...new Set(Object.values(dia || {}).flatMap(x => Object.keys(x).map(Number)))].filter(m => en(m, franja)).sort((a, b) => a - b);
+  const ms = [...new Set(Object.values(dia || {}).flatMap(x => Object.keys(x).map(Number)))].filter(m => en(m, franja) && (Date.parse(f + 'T00:00:00-03:00') + m * 60000 <= Date.now()) === pasada).sort((a, b) => a - b);
   if (!ms.length) return '<p class="s">No hay datos en esa franja para ese día.</p>';
   return `<p class="s">${DIAS[dSem(f)]} ${f.slice(8)}/${f.slice(5, 7)} · verde libre, rojo ocupado, cada casillero es media hora</p><div class="x"><table class="g"><tr><th></th>${ms.map(m => `<th>${m % 60 ? '' : (m / 60) % 24}</th>`).join('')}</tr>` +
     Object.entries(dia).map(([k, v]) => `<tr><td>${esc(c.canchas[k] || k)}</td>` + ms.map(m => `<td title="${hhmm(m)}" class="${v[m] ? (v[m][0] ? 'o' : 'l') : 'v'}"></td>`).join('') + '</tr>').join('') + '</table></div>';
@@ -98,24 +107,23 @@ function detalle(id, f) {
 function tarjeta({ id, c, todos, v, p }) {
   const franjas = FRANJAS.slice(1).map(([n], i) => {
     const q = pct(todos.filter(b => en(b.m, i + 1)));
-    return `<button data-franja="${i + 1}" class="${franja === i + 1 ? 'on' : ''}"><small>${n}</small><b>${txt(q)}</b>${barra(q)}</button>`;
+    return `<button data-franja="${i + 1}" class="${franja === i + 1 ? 'on' : ''}"><small>${n}</small><b>${txt(q)}</b>${barra(q)}<small>${plata(precio(id, i + 1))}${precio(id, i + 1) ? ' · ' + precio(id, i + 1).dur + "'" : ''}</small></button>`;
   }).join('');
   const semana = DIAS.map((n, i) => {
-    const x = v.filter(b => b.d === i), q = pct(x), fechas = new Set(x.map(b => b.f)).size;
-    return `<div title="${fechas} fecha(s) medidas"><small><b>${txt(q)}</b></small><div class="col"><i style="height:${q || 0}%;background:${tono(q)}"></i></div><small>${n}</small></div>`;
+    const q = pct(v.filter(b => b.d === i));
+    return `<div><small><b>${txt(q)}</b></small><div class="col"><i style="height:${q || 0}%;background:${tono(q)}"></i></div><small>${n}</small></div>`;
   }).join('');
   const horas = [...new Set(v.map(b => Math.floor(b.m / 60)))].sort((a, b) => a - b);
   const mapa = `<div class="x"><table><tr><th></th>${horas.map(h => `<th>${h % 24} h</th>`).join('')}</tr>` + DIAS.map((n, i) => `<tr><td>${n}</td>` + horas.map(h => {
     const q = pct(v.filter(b => b.d === i && Math.floor(b.m / 60) === h));
     return `<td style="background:${q === null ? '#eef3f0' : tono(q, 80)}">${txt(q)}</td>`;
   }).join('') + '</tr>').join('') + '</table></div>';
-  const prox = bloques(id, 'proximos').filter(b => en(b.m, franja));
-  const dias = D.fechas.filter(f => D.dias[id]?.[f]).map(f =>
-    `<button data-ver="${esc(id)}|${f}" class="${abierto?.join('|') === id + '|' + f ? 'on' : ''}">${DIAS[dSem(f)]} ${f.slice(8)}<b>${txt(pct(prox.filter(b => b.f === f)))}</b></button>`).join('');
+  const dias = [...new Set(v.map(b => b.f))].sort().map(f =>
+    `<button data-ver="${esc(id)}|${f}" class="${abierto?.join('|') === id + '|' + f ? 'on' : ''}">${DIAS[dSem(f)]} ${f.slice(8)}<b>${txt(pct(v.filter(b => b.f === f)))}</b></button>`).join('');
   return `<article class="t"><div class="cab"><div><h2>${esc(c.nombre)}</h2><small>${esc(c.direccion)} · ${esc(c.localidad)}<br>${Object.keys(c.canchas).length} canchas cubiertas</small></div>
-    <div><div class="n" style="color:${p === null ? 'inherit' : tono(p, 36)}">${txt(p)}</div><small>${new Set(v.map(b => b.d)).size}/7 días</small></div></div>
+    <div><div class="n" style="color:${p === null ? 'inherit' : tono(p, 36)}">${txt(p)}</div><small>${new Set(v.map(b => b.f)).size} días</small></div></div>
     <div class="franjas">${franjas}</div>
-    <h3>Por día de la semana · ${FRANJAS[franja][0]}</h3><div class="semana">${semana}</div>
+    <h3>${pasada ? 'Última semana' : 'Próximos días'} · ${FRANJAS[franja][0]}</h3><div class="semana">${semana}</div>
     ${horas.length ? `<details data-mapa="${esc(id)}"><summary style="margin-top:14px">Ver hora por hora</summary>${mapa}</details>` : ''}
     <h3>Cancha por cancha</h3><div class="fila dias">${dias || '<small>Sin lecturas todavía.</small>'}</div>
     ${abierto?.[0] === id ? detalle(...abierto) : ''}</article>`;
@@ -126,24 +134,22 @@ const filtrados = () => { const q = $('q').value.toLowerCase(); return Object.en
 
 function pintar() {
   $('zonas').innerHTML = botones(ZONAS.map(([n], i) => [n, i]), zona, 'zona');
+  $('periodo').innerHTML = botones([['Próximos 7 días', 0], ['Última semana', 1]], +pasada, 'periodo');
   $('franjas').innerHTML = botones(FRANJAS.map(([n], i) => [n, i]), franja, 'franja');
   if (!D) return;
-  const hayHistorial = Object.keys(D.clubes).some(id => bloques(id, 'historial').length);
-  const modo = fuente || (hayHistorial ? 'historial' : 'proximos');
-  $('fuentes').innerHTML = botones([['Historial medido', 'historial'], [zona ? 'Reservado hoy' : 'Reservado próximos 7 días', 'proximos']], modo, 'fuente');
   const n = Object.keys(D.clubes).length;
-  $('estado').textContent = (D.ultima ? 'Actualizado: ' + new Date(D.ultima).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : 'Todavía no hubo una lectura correcta de ATC') + ` · ${n} clubes`;
+  $('estado').textContent = (D.faltan ? `Lectura incompleta (faltan ${D.faltan}): actualicen de nuevo. ` : '') + (D.ultima ? 'Actualizado: ' + new Date(D.ultima).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : 'Todavía no hubo una lectura correcta de ATC') + ` · ${n} clubes`;
   const falta = D.destacados.filter(t => !Object.values(D.clubes).some(c => c.nombre.toLowerCase().includes(t)));
   $('err').textContent = [D.errores.length ? `${D.errores.length} errores al consultar ATC. Primero: ${D.errores[0]}` : '', falta.length ? `No encontrados en ATC: ${falta.join(', ')}` : ''].filter(Boolean).join(' · ');
   $('cuantos').textContent = `(${sel.length} de ${n})`;
   $('clubes').innerHTML = filtrados().map(([id, c]) => `<label><input type="checkbox" data-id="${esc(id)}" ${sel.includes(id) ? 'checked' : ''}><span>${esc(c.nombre)}<br><small>${esc(c.localidad)}</small></span></label>`).join('');
   const datos = sel.filter(id => D.clubes[id]).map(id => {
-    const todos = bloques(id, modo), v = todos.filter(b => en(b.m, franja));
+    const todos = bloques(id), v = todos.filter(b => en(b.m, franja));
     return { id, c: D.clubes[id], todos, v, p: pct(v) };
   }).sort((a, b) => (b.p ?? -1) - (a.p ?? -1));
   $('ranking').innerHTML = datos.length ? `<div class="t"><h2>Comparación · ${FRANJAS[franja][0]}</h2>` +
-    (modo === 'historial' && !hayHistorial ? '<p class="s">El historial se va armando: vuelvan mañana. Mientras tanto miren lo reservado.</p>' : '') +
-    datos.map(d => `<div class="rank"><span>${esc(d.c.nombre)}</span>${barra(d.p)}<b>${txt(d.p)}</b></div>`).join('') + '</div>'
+    `<p class="s">${pasada ? 'Cómo quedó cada turno en su última lectura. El historial se junta desde que se activa.' : 'Reservado hasta ahora. Los días más lejanos suelen sumar reservas después.'} Precio: el típico de los turnos libres publicados.</p>` +
+    datos.map(d => `<div class="rank"><span>${esc(d.c.nombre)}<br><small>${plata(precio(d.id, franja))}${precio(d.id, franja) ? ' por ' + precio(d.id, franja).dur + ' min' : ''}</small></span>${barra(d.p)}<b>${txt(d.p)}</b></div>`).join('') + '</div>'
     : '<div class="t">Todavía no hay clubes marcados. Abran "Elegir clubes" para comparar.</div>';
   const abiertos = [...document.querySelectorAll('[data-mapa][open]')].map(x => x.dataset.mapa);
   $('secciones').innerHTML = datos.map(tarjeta).join('');
@@ -154,7 +160,7 @@ async function cargar() {
   const z = zona;
   try {
     const r = await fetch(ZONAS[z][1], { cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status === 404 ? 'esta zona todavía no tiene lecturas' : r.status);
+    if (!r.ok) throw new Error(r.status === 404 ? 'esta zona todavía no tiene lecturas: toquen "Actualizar esta zona"' : r.status);
     const datos = await r.json();
     if (z !== zona) return;
     D = datos;
@@ -164,12 +170,47 @@ async function cargar() {
 }
 function elegir(lista) { sel = lista; guardar('clubes' + zona, sel); pintar(); }
 
+// El botón le pide a GitHub que lea la zona. La clave queda solo en este navegador.
+async function actualizar() {
+  const aviso = t => $('aviso').textContent = t;
+  if (!location.hostname.endsWith('.github.io')) return aviso('El botón funciona en la página publicada en GitHub.');
+  const duenio = location.hostname.split('.')[0], repo = location.pathname.split('/')[1] || location.hostname;
+  let clave = leer('clave');
+  if (!clave) {
+    clave = prompt('Pegá la clave de GitHub para actualizar (se pide una sola vez en este dispositivo)')?.trim();
+    if (!clave) return;
+  }
+  const z = zona, antes = D?.corrida || 0;
+  $('actualizar').disabled = true;
+  aviso('Pidiendo actualización…');
+  try {
+    const r = await fetch(`https://api.github.com/repos/${duenio}/${repo}/actions/workflows/actualizar.yml/dispatches`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + clave, Accept: 'application/vnd.github+json' },
+      body: JSON.stringify({ ref: 'main', inputs: { zona: String(z) } }) });
+    if (!r.ok) {
+      if ([401, 403, 404].includes(r.status)) guardar('clave', null);
+      throw new Error(`GitHub respondió ${r.status}. Revisen la clave.`);
+    }
+    guardar('clave', clave);
+    aviso(`Actualizando ${ZONAS[z][0]}… puede tardar varios minutos.`);
+    for (let i = 0; i < 210; i++) {
+      await new Promise(ok => setTimeout(ok, 20000));
+      const res = await fetch(`${ZONAS[z][1]}?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
+      const nuevo = res?.ok ? await res.json().catch(() => null) : null;
+      if (nuevo && nuevo.corrida > antes) { if (zona === z) await cargar(); return aviso(`${ZONAS[z][0]} actualizada.`); }
+    }
+    aviso('Sigue sin llegar. Revisen la pestaña Actions en GitHub.');
+  } catch (e) { aviso(e.message); }
+  finally { $('actualizar').disabled = false; }
+}
+$('actualizar').onclick = actualizar;
+
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || b.id === 'actualizar') return;
   const d = b.dataset;
   if (d.zona) { zona = +d.zona; D = null; abierto = null; $('q').value = ''; ['estado', 'err', 'clubes', 'ranking', 'secciones', 'cuantos'].forEach(i => $(i).textContent = ''); pintar(); cargar(); }
+  else if (d.periodo) { pasada = d.periodo === '1'; abierto = null; pintar(); }
   else if (d.franja) { franja = +d.franja; pintar(); }
-  else if (d.fuente) { fuente = d.fuente; pintar(); }
   else if (d.ver) { abierto = d.ver.split('|'); pintar(); }
   else if (b.id === 'todos' && D) elegir([...new Set([...sel, ...filtrados().map(([id]) => id)])]);
   else if (b.id === 'ninguno' && D) elegir([]);

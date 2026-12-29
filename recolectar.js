@@ -1,11 +1,13 @@
 const fs = require('fs'), path = require('path');
-const { registrar, esPadelCubierta } = require('./ocupacion');
+const { registrar, precios, esPadelCubierta } = require('./ocupacion');
 const DESTACADOS = require('./clubes.json');
 
 const API = process.env.ATC_API || 'https://atcsports.io/api/v3';
 const CARPETA = process.env.CARPETA || path.join(__dirname, 'docs');
 const ZONAS = require('./zonas.json'); // el orden importa: un club queda en la primera zona que lo contiene
-const LIMITE_MS = 25 * 60000;
+const LIMITE_MS = 50 * 60000;
+const PEDIDA = process.env.ZONA || ''; // número de zona a leer
+const AUTO = process.env.AUTO === '1'; // corrida programada
 const inicio = Date.now();
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -84,41 +86,47 @@ async function leer(zona, id, fecha) {
     }
     const dia = registrar({ respuesta, fecha, canchas: club.canchas, previo: db.dias[id]?.[fecha], ahora: Date.now() });
     if (dia) (db.dias[id] ||= {})[fecha] = dia;
+    (db.precios ||= {})[id] ||= {};
+    const libres = precios(respuesta, fecha);
+    if (libres.length) db.precios[id][fecha] = libres; // si está todo lleno queda el último precio visto
     club.leido[fecha] = Date.now();
     db.ultima = new Date().toISOString();
     zona.ok++;
   } catch (e) { db.errores.push(`${club.nombre} ${fecha}: ${e.message}`); }
 }
 
-// La zona principal se lee completa en cada corrida; las demás, solo el día de hoy cada 6 horas.
-function pendientes({ z, db }) {
+// Primero hoy (es lo que está por empezar). En las corridas automáticas, del tercer día en adelante cada 6 h.
+function pendientes({ db }) {
   const lista = [];
-  for (const [id, club] of Object.entries(db.clubes)) {
-    for (const [i, fecha] of fechas().entries()) {
+  for (const [i, fecha] of fechas().entries()) {
+    for (const [id, club] of Object.entries(db.clubes)) {
       const hace = Date.now() - (club.leido[fecha] || 0);
-      if (z.principal ? i < 2 || hace > 432e5 : i === 0 && hace > 216e5) lista.push({ id, fecha, hace });
+      if (hace > (AUTO && i > 1 ? 216e5 : 6e5)) lista.push({ id, fecha, hace });
     }
   }
-  return lista.sort((a, b) => b.hace - a.hace);
+  return lista;
 }
 
 async function main() {
-  const zonas = ZONAS.map(abrir); // la principal va primera: nunca se queda sin tiempo
-  for (const zona of zonas) {
-    await descubrir(zona);
-    for (const { id, fecha } of pendientes(zona)) {
-      if (Date.now() - inicio > LIMITE_MS) break;
-      await leer(zona, id, fecha);
-      if (zona.db.errores.length > 30 && !zona.ok) break; // bloqueo o caída: cortar
-    }
-    const limite = fechaAR(Date.now() - 56 * 864e5); // 8 semanas de historial
-    for (const dias of Object.values(zona.db.dias)) for (const f of Object.keys(dias)) if (f < limite) delete dias[f];
-    for (const c of Object.values(zona.db.clubes)) for (const f of Object.keys(c.leido)) if (f < limite) delete c.leido[f];
-    Object.assign(zona.db, { fechas: fechas(), destacados: zona.z.principal ? DESTACADOS : [] });
-    guardar(zona);
-    console.log(`${zona.z.nombre}: ${Object.keys(zona.db.clubes).length} clubes, ${zona.ok} lecturas, ${zona.db.errores.length} errores`, zona.db.errores.slice(0, 3));
+  if (PEDIDA === '' || !ZONAS[PEDIDA]) return console.log('Sin zona pedida: no se consulta ATC.');
+  const zona = abrir(ZONAS[PEDIDA]);
+  await descubrir(zona);
+  const lista = pendientes(zona);
+  let faltan = lista.length;
+  for (const { id, fecha } of lista) {
+    if (Date.now() - inicio > LIMITE_MS) break;
+    await leer(zona, id, fecha);
+    faltan--;
+    if (zona.db.errores.length > 30 && !zona.ok) break; // bloqueo o caída: cortar
   }
-  const p = zonas[0];
-  if (!Object.keys(p.db.clubes).length || p.db.errores.length > p.ok / 10) process.exitCode = 1;
+  const desde = fechaAR(Date.now() - 7 * 864e5); // historial de una semana
+  for (const dias of [...Object.values(zona.db.dias), ...Object.values(zona.db.precios || {})]) {
+    for (const f of Object.keys(dias)) if (f < desde) delete dias[f];
+  }
+  for (const c of Object.values(zona.db.clubes)) for (const f of Object.keys(c.leido)) if (f < desde) delete c.leido[f];
+  Object.assign(zona.db, { fechas: fechas(), destacados: zona.z.principal ? DESTACADOS : [], corrida: Date.now(), faltan });
+  guardar(zona);
+  console.log(`${zona.z.nombre}: ${Object.keys(zona.db.clubes).length} clubes, ${zona.ok} lecturas, ${faltan} pendientes, ${zona.db.errores.length} errores`, zona.db.errores.slice(0, 3));
+  if (!Object.keys(zona.db.clubes).length || zona.db.errores.length > zona.ok / 10) process.exitCode = 1;
 }
 main();

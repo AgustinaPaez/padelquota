@@ -1,51 +1,70 @@
 name: Actualizar ocupación
 on:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '15,45 * * * *' # solo Zona Oeste
   workflow_dispatch:
+    inputs:
+      zona:
+        description: 'Zona (0 Oeste, 1 CABA, 2 Norte, 3 Sur)'
+        required: true
+        default: '0'
+        type: choice
+        options: ['0', '1', '2', '3']
   push:
     branches: [main]
 permissions:
   contents: write
   pages: write
   id-token: write
-concurrency:
-  group: ocupacion
+env:
+  ZONA: ${{ github.event_name == 'schedule' && '0' || inputs.zona }}
+  AUTO: ${{ github.event_name == 'schedule' && '1' || '' }}
 jobs:
-  actualizar:
+  leer:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+    timeout-minutes: 65
+    concurrency: # una lectura por zona: una zona lenta no frena a la Oeste
+      group: leer-${{ github.event_name == 'schedule' && '0' || inputs.zona }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: node test.js
-      - name: Recuperar historial
+      - name: Recuperar datos
         run: |
           if git ls-remote --exit-code origin datos; then
             git fetch --depth 1 origin datos
             git archive FETCH_HEAD | tar -x -C docs
           fi
-      - id: leer
+      - id: lectura
         continue-on-error: true
         run: node recolectar.js
-      - name: Guardar historial (rama aparte, un solo commit)
+      - name: Guardar solo la zona leída
+        if: env.ZONA != ''
+        run: bash guardar.sh
+      - name: Avisar si falló la lectura
+        if: steps.lectura.outcome == 'failure'
+        run: exit 1
+  publicar:
+    needs: leer
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer los últimos datos
         run: |
-          mkdir /tmp/h && cp docs/datos*.json /tmp/h/ && cd /tmp/h
-          git init -q -b datos
-          git config user.name github-actions
-          git config user.email github-actions@users.noreply.github.com
-          git add datos*.json && git commit -qm datos
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" datos
+          if git ls-remote --exit-code origin datos; then
+            git fetch --depth 1 origin datos
+            git archive FETCH_HEAD | tar -x -C docs
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
       - id: pages
         uses: actions/deploy-pages@v4
-      - name: Avisar si falló la lectura
-        if: steps.leer.outcome == 'failure'
-        run: exit 1

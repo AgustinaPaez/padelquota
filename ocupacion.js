@@ -15,7 +15,7 @@ function horario(h) {
 // Guarda en dia[cancha][minuto] = [ocupado 0/1, minutos de anticipación de la lectura].
 // Un bloque se congela cuando faltan menos de `margen` minutos: los turnos que ya
 // no se pueden reservar desaparecen de ATC y parecerían ocupados.
-function registrar({ respuesta, fecha, canchas, previo, ahora, margen = 60 }) {
+function registrar({ respuesta, fecha, canchas, previo, ahora, margen = 10 }) {
   const h = horario(respuesta.business_hours_for_given_date);
   if (!h) return previo;
   const actuales = respuesta.available_courts || [];
@@ -36,4 +36,17 @@ function registrar({ respuesta, fecha, canchas, previo, ahora, margen = 60 }) {
   }
   return dia;
 }
-module.exports = { BLOQUE, registrar, horario, esPadelCubierta, inicioDia };
+// Precios de los turnos libres en canchas cubiertas: [minuto de inicio, duración, pesos].
+function precios(respuesta, fecha) {
+  const vistos = new Map();
+  for (const c of (respuesta.available_courts || []).filter(esPadelCubierta)) {
+    for (const s of c.available_slots || []) {
+      if (!s.price?.cents) continue;
+      const p = [(Date.parse(s.start) - inicioDia(fecha)) / 60000, s.duration, s.price.cents / 100];
+      vistos.set(p.join(), p);
+    }
+  }
+  return [...vistos.values()];
+}
+
+module.exports = { BLOQUE, precios, registrar, horario, esPadelCubierta, inicioDia };
